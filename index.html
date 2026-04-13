@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Typst Playground</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --bg: #eff0f3; --panel: #fdfdfd; --panel-alt: #f6f6f9;
+    --text: #19181f; --muted: #6b6a75; --border: #e3e3e9;
+    --accent: #239dad; --hover: #eaeaf0; --sel: #d7edf1;
+    --err-bg: #fff1f0; --err-text: #b42318;
+    --shadow: 0 4px 12px rgba(89, 85, 101, 0.2);
+    --preview-bg: #f4f4f6;
+    /* typst.app-inspired syntax palette (light) */
+    --tk-heading: #1f6feb; --tk-strong: #19181f; --tk-emph: #19181f;
+    --tk-raw: #a7694e; --tk-link: #1f6feb; --tk-keyword: #a71d5d;
+    --tk-fn: #795da3; --tk-string: #4a8f3c; --tk-number: #b58900;
+    --tk-comment: #969699; --tk-math: #3a6b84; --tk-punct: #6b6a75;
+    --tk-label: #239dad;
+  }
+  body.dark {
+    --bg: #060305; --panel: #191217; --panel-alt: #14100f;
+    --text: #e8e6ea; --muted: #a7a4b0; --border: #3b3a48;
+    --hover: #27212a; --sel: #2a4448;
+    --err-bg: #2a1214; --err-text: #ff8a80;
+    --shadow: none; --preview-bg: #0f0c10;
+    --tk-heading: #79b8ff; --tk-strong: #e8e6ea; --tk-emph: #e8e6ea;
+    --tk-raw: #e3a57a; --tk-link: #79b8ff; --tk-keyword: #ff7ab3;
+    --tk-fn: #c8a0ff; --tk-string: #9ad38b; --tk-number: #e3c67a;
+    --tk-comment: #6b6a75; --tk-math: #8ab8d0; --tk-punct: #a7a4b0;
+    --tk-label: #5fd0de;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 13px/1.4 "Inter", system-ui, sans-serif; color: var(--text); background: var(--bg); overflow: hidden; }
+  header { height: 44px; display: flex; align-items: center; padding: 0 16px; gap: 10px; }
+  header .logo { font-weight: 600; font-size: 14px; margin-right: 8px; }
+  header .sep { width: 1px; height: 20px; background: var(--border); }
+  header button { font: inherit; color: var(--text); background: transparent; border: 1px solid transparent;
+    padding: 5px 10px; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  header button:hover { background: var(--hover); border-color: var(--border); }
+  header button:disabled { opacity: 0.4; cursor: default; }
+  header .filename { font-weight: 500; color: var(--muted); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .filename.dirty::after { content: " •"; color: var(--accent); }
+  header .zoom { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+  header .zoom button { border-radius: 0; border: 0; padding: 5px 8px; }
+  header .zoom .val { padding: 0 8px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 44px; text-align: center; align-self: center; }
+  header .status { color: var(--muted); font-size: 12px; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+  header .status.err { color: var(--err-text); }
+  main { position: absolute; left: 16px; right: 16px; top: 44px; bottom: 16px;
+    display: flex; background: var(--panel); border-top-left-radius: 6px;
+    box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--border); }
+  #sidebar { width: 240px; flex: 0 0 240px; background: var(--panel-alt);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  #sidebar .section-head { padding: 10px 12px 4px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  #sidebar .section-head .actions { display: inline-flex; gap: 2px; }
+  #sidebar .section-head button { font: inherit; color: var(--muted); background: none; border: 0;
+    cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  #sidebar .section-head button:hover { background: var(--hover); color: var(--text); }
+  .file-list { overflow: auto; padding: 0 4px 8px; max-height: 50%; }
+  .file-list.assets { flex: 1; }
+  .file-list .item { padding: 4px 10px; border-radius: 4px; cursor: pointer;
+    font: 12px/1.4 "JetBrains Mono", monospace; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 6px; align-items: center; }
+  .file-list .item:hover { background: var(--hover); }
+  .file-list .item.active { background: var(--sel); }
+  .file-list .empty { padding: 8px 12px; color: var(--muted); font-size: 12px; }
+  .file-list .ext { color: var(--muted); font-size: 10px; }
+  .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pane + .pane { border-left: 1px solid var(--border); }
+  #editor-host { flex: 1; overflow: hidden; background: var(--panel); }
+  .cm-editor { height: 100%; font: 13px/1.55 "JetBrains Mono", ui-monospace, monospace; }
+  .cm-editor.cm-focused { outline: none; }
+  .cm-scroller { font-family: inherit; }
+  .cm-gutters { background: var(--panel) !important; color: var(--muted) !important; border-right: 1px solid var(--border) !important; }
+  .cm-activeLine, .cm-activeLineGutter { background: var(--hover) !important; }
+  .cm-content { caret-color: var(--text); }
+  .cm-cursor { border-left-color: var(--text) !important; }
+  .cm-selectionBackground, ::selection { background: var(--sel) !important; }
+  #preview-wrap { flex: 1; position: relative; background: var(--preview-bg); overflow: auto; }
+  #preview { padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px;
+    min-height: 100%; transition: opacity 120ms ease; }
+  #preview.stale { opacity: 0.6; }
+  #preview .page { background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    width: calc(var(--zoom, 1) * 100%); max-width: calc(var(--zoom, 1) * 900px); }
+  #preview .page svg { display: block; width: 100%; height: auto; }
+  #error { display: none; position: absolute; inset: 0; padding: 16px;
+    background: var(--err-bg); color: var(--err-text);
+    font: 12px/1.5 "JetBrains Mono", monospace; white-space: pre-wrap; overflow: auto; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .dot.compiling { background: #e0a800; animation: pulse 1s infinite; }
+  .dot.err { background: var(--err-text); }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  svg.icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  input[type=file] { display: none; }
+  /* syntax highlighting */
+  .tok-heading { color: var(--tk-heading); font-weight: 600; }
+  .tok-strong  { color: var(--tk-strong); font-weight: 700; }
+  .tok-emph    { color: var(--tk-emph); font-style: italic; }
+  .tok-raw     { color: var(--tk-raw); }
+  .tok-link    { color: var(--tk-link); text-decoration: underline; }
+  .tok-keyword { color: var(--tk-keyword); }
+  .tok-fn      { color: var(--tk-fn); }
+  .tok-string  { color: var(--tk-string); }
+  .tok-number  { color: var(--tk-number); }
+  .tok-comment { color: var(--tk-comment); font-style: italic; }
+  .tok-math    { color: var(--tk-math); }
+  .tok-punct   { color: var(--tk-punct); }
+  .tok-label   { color: var(--tk-label); }
+  .tok-list    { color: var(--tk-keyword); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">Typst Playground</span>
+  <span class="sep"></span>
+  <span class="filename" id="filename">—</span>
+  <button id="save-btn" title="Save (Ctrl+S)">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z M8 3v6h8V3 M8 21v-8h8v8"/></svg>
+    Save
+  </button>
+  <button id="pdf-btn" title="Download PDF">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v13 M7 12l5 5 5-5 M5 21h14"/></svg>
+    PDF
+  </button>
+  <span class="sep"></span>
+  <span class="zoom">
+    <button id="zoom-out">−</button>
+    <span class="val" id="zoom-val">100%</span>
+    <button id="zoom-in">+</button>
+    <button id="zoom-fit">Fit</button>
+  </span>
+  <span class="sep"></span>
+  <button id="theme-btn" title="Toggle theme">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+  </button>
+  <span class="status"><span class="dot" id="dot"></span><span id="status-text">ready</span></span>
+</header>
+<main>
+  <aside id="sidebar">
+    <div class="section-head">
+      <span>Files</span>
+      <span class="actions">
+        <button id="new-btn" title="New file">+</button>
+        <button id="refresh-btn" title="Refresh">↻</button>
+      </span>
+    </div>
+    <div class="file-list" id="file-list"></div>
+    <div class="section-head">
+      <span>Assets</span>
+      <span class="actions"><button id="upload-btn" title="Upload asset">+</button></span>
+    </div>
+    <div class="file-list assets" id="asset-list"></div>
+    <input type="file" id="upload-input" multiple>
+  </aside>
+  <div class="pane">
+    <div id="editor-host"></div>
+  </div>
+  <div class="pane">
+    <div id="preview-wrap">
+      <div id="preview"></div>
+      <pre id="error"></pre>
+    </div>
+  </div>
+</main>
+
+<script type="importmap">
+{ "imports": {
+  "@codemirror/state":        "https://esm.sh/@codemirror/state@6.4.1",
+  "@lezer/common":             "https://esm.sh/@lezer/common@1.2.1",
+  "@lezer/highlight":          "https://esm.sh/@lezer/highlight@1.2.0?deps=@lezer/common@1.2.1",
+  "@codemirror/view":          "https://esm.sh/@codemirror/view@6.26.3?deps=@codemirror/state@6.4.1",
+  "@codemirror/language":      "https://esm.sh/@codemirror/language@6.10.1?deps=@codemirror/state@6.4.1,@codemirror/view@6.26.3,@lezer/common@1.2.1,@lezer/highlight@1.2.0",
+  "@codemirror/commands":      "https://esm.sh/@codemirror/commands@6.5.0?deps=@codemirror/state@6.4.1,@codemirror/view@6.26.3,@codemirror/language@6.10.1",
+  "@codemirror/search":        "https://esm.sh/@codemirror/search@6.5.6?deps=@codemirror/state@6.4.1,@codemirror/view@6.26.3",
+  "@codemirror/autocomplete":  "https://esm.sh/@codemirror/autocomplete@6.16.0?deps=@codemirror/state@6.4.1,@codemirror/view@6.26.3,@codemirror/language@6.10.1"
+} }
+</script>
+<script type="module">
+import { EditorState, Compartment } from "@codemirror/state";
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
+import { bracketMatching, indentOnInput, StreamLanguage, LanguageSupport, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { tags as t } from "@lezer/highlight";
+
+// ---- Typst StreamLanguage (hand-written) ----
+const KEYWORDS = new Set(["let","set","show","if","else","for","in","while","break","continue","return","import","include","none","auto","true","false","as","not","and","or"]);
+const typstLang = StreamLanguage.define({
+  startState: () => ({ mode: "markup", depth: 0, mathDepth: 0 }),
+  token(stream, state) {
+    // line comment
+    if (stream.match("//")) { stream.skipToEnd(); return "comment"; }
+    if (stream.match("/*")) { state.blockComment = true; }
+    if (state.blockComment) {
+      if (stream.skipTo("*/")) { stream.match("*/"); state.blockComment = false; }
+      else stream.skipToEnd();
+      return "comment";
+    }
+
+    if (state.mode === "code") {
+      if (stream.eatSpace()) return null;
+      if (stream.match(/^"(?:\\.|[^"\\])*"/)) return "string";
+      if (stream.match(/^-?\d+(\.\d+)?(pt|mm|cm|in|em|%|fr|deg|rad)?/)) return "number";
+      if (stream.match(/^[a-zA-Z_][\w-]*/)) {
+        const w = stream.current();
+        if (KEYWORDS.has(w)) return "keyword";
+        if (stream.peek() === "(") return "function";
+        return "variable";
+      }
+      if (stream.match(/^[{}]/)) {
+        const ch = stream.current();
+        if (ch === "{") state.depth++;
+        else { state.depth--; if (state.depth <= 0) { state.mode = "markup"; state.depth = 0; } }
+        return "punctuation";
+      }
+      if (stream.match(/^[()\[\],;.:=+\-*\/<>!&|]/)) return "punctuation";
+      stream.next(); return null;
+    }
+
+    if (state.mode === "math") {
+      if (stream.match("$")) { state.mode = "markup"; return "math-delim"; }
+      if (stream.match(/^[a-zA-Z][a-zA-Z0-9]*/)) return "math";
+      if (stream.match(/^-?\d+(\.\d+)?/)) return "number";
+      stream.next(); return "math";
+    }
+
+    // markup mode
+    const col = stream.column();
+    if (col === 0 && stream.match(/^=+\s/)) { stream.skipToEnd(); return "heading"; }
+    if (stream.match(/^\/\//)) { stream.skipToEnd(); return "comment"; }
+    if (stream.sol() && stream.match(/^\s*[-+]\s/)) return "list";
+    if (stream.sol() && stream.match(/^\s*\d+\.\s/)) return "list";
+    if (stream.match(/^`[^`]*`/)) return "raw";
+    if (stream.match("```")) {
+      while (!stream.eol()) {
+        if (stream.match("```")) return "raw";
+        stream.next();
+      }
+      return "raw";
+    }
+    if (stream.match(/^\*[^*\n]+\*/)) return "strong";
+    if (stream.match(/^_[^_\n]+_/)) return "emph";
+    if (stream.match(/^<[^>\s]+>/)) return "label";
+    if (stream.match(/^@[\w:-]+/)) return "label";
+    if (stream.match(/^https?:\/\/\S+/)) return "link";
+    if (stream.match("$")) { state.mode = "math"; return "math-delim"; }
+    if (stream.match("#")) {
+      if (stream.match(/^[a-zA-Z_][\w-]*/)) {
+        const w = stream.current().slice(1);
+        if (KEYWORDS.has(w)) return "keyword";
+        if (stream.peek() === "(" || stream.peek() === "[" || stream.peek() === ".") return "function";
+        return "variable";
+      }
+      return "punctuation";
+    }
+    stream.next();
+    return null;
+  },
+  tokenTable: {
+    "heading": t.heading, "strong": t.strong, "emph": t.emphasis,
+    "raw": t.monospace, "link": t.link, "keyword": t.keyword,
+    "function": t.function(t.variableName), "variable": t.variableName,
+    "string": t.string, "number": t.number, "comment": t.comment,
+    "math": t.special(t.variableName), "math-delim": t.operator,
+    "punctuation": t.punctuation, "label": t.labelName, "list": t.list,
+  },
+});
+
+const highlightStyle = HighlightStyle.define([
+  { tag: t.heading, class: "tok-heading" },
+  { tag: t.strong, class: "tok-strong" },
+  { tag: t.emphasis, class: "tok-emph" },
+  { tag: t.monospace, class: "tok-raw" },
+  { tag: t.link, class: "tok-link" },
+  { tag: t.keyword, class: "tok-keyword" },
+  { tag: t.function(t.variableName), class: "tok-fn" },
+  { tag: t.string, class: "tok-string" },
+  { tag: t.number, class: "tok-number" },
+  { tag: t.comment, class: "tok-comment" },
+  { tag: t.special(t.variableName), class: "tok-math" },
+  { tag: t.operator, class: "tok-math" },
+  { tag: t.punctuation, class: "tok-punct" },
+  { tag: t.labelName, class: "tok-label" },
+  { tag: t.list, class: "tok-list" },
+]);
+
+const typst = () => new LanguageSupport(typstLang);
+
+// ---- App state ----
+const preview = document.getElementById("preview");
+const errBox = document.getElementById("error");
+const dot = document.getElementById("dot");
+const statusText = document.getElementById("status-text");
+const fileList = document.getElementById("file-list");
+const assetList = document.getElementById("asset-list");
+const fileLabel = document.getElementById("filename");
+const saveBtn = document.getElementById("save-btn");
+const pdfBtn = document.getElementById("pdf-btn");
+const zoomVal = document.getElementById("zoom-val");
+
+const state = { currentPath: null, originalSource: "", dirty: false, zoom: 1.0 };
+let timer = null, inflight = null, staleTimer = null;
+
+// ---- CodeMirror setup ----
+const saveKey = { key: "Mod-s", preventDefault: true, run: () => { save(); return true; } };
+const updateListener = EditorView.updateListener.of((v) => {
+  if (v.docChanged) {
+    setDirty(view.state.doc.toString() !== state.originalSource);
+    schedule();
+  }
+});
+
+const view = new EditorView({
+  parent: document.getElementById("editor-host"),
+  state: EditorState.create({
+    doc: "",
+    extensions: [
+      lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(),
+      history(), drawSelection(), bracketMatching(), indentOnInput(),
+      highlightSelectionMatches(),
+      keymap.of([saveKey, indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+      typst(),
+      syntaxHighlighting(highlightStyle),
+      updateListener,
+      EditorView.theme({
+        "&": { backgroundColor: "var(--panel)", color: "var(--text)" },
+        ".cm-content": { padding: "12px 0" },
+        ".cm-line": { padding: "0 12px" },
+      }),
+    ],
+  }),
+});
+
+function setEditorValue(v) {
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } });
+}
+function getEditorValue() { return view.state.doc.toString(); }
+function insertAtCursor(text) {
+  const pos = view.state.selection.main.head;
+  view.dispatch({ changes: { from: pos, insert: text }, selection: { anchor: pos + text.length } });
+  view.focus();
+}
+
+// ---- file list ----
+async function loadFiles(selectAfter) {
+  const r = await fetch("/files");
+  const data = await r.json();
+  renderList(fileList, data.files, openFile, selectAfter || state.currentPath);
+  renderAssets(data.assets);
+  if (selectAfter) await openFile(selectAfter, { force: true });
+  else if (!state.currentPath && data.files.length) await openFile(data.files[0], { force: true });
+}
+
+function renderList(container, items, onClick, activePath) {
+  container.innerHTML = "";
+  if (!items.length) { container.innerHTML = '<div class="empty">None.</div>'; return; }
+  for (const path of items) {
+    const el = document.createElement("div");
+    el.className = "item" + (path === activePath ? " active" : "");
+    el.title = path;
+    el.dataset.path = path;
+    el.textContent = path;
+    el.onclick = () => onClick(path);
+    container.appendChild(el);
+  }
+}
+
+function renderAssets(items) {
+  assetList.innerHTML = "";
+  if (!items.length) { assetList.innerHTML = '<div class="empty">None. Click + to upload.</div>'; return; }
+  for (const path of items) {
+    const el = document.createElement("div");
+    el.className = "item";
+    el.title = `Click to insert reference: ${path}`;
+    const ext = path.split(".").pop().toLowerCase();
+    const label = document.createElement("span"); label.textContent = path;
+    const tag = document.createElement("span"); tag.className = "ext"; tag.textContent = ext;
+    label.style.flex = "1"; label.style.overflow = "hidden"; label.style.textOverflow = "ellipsis";
+    el.appendChild(label); el.appendChild(tag);
+    el.onclick = () => insertAssetRef(path);
+    assetList.appendChild(el);
+  }
+}
+
+function insertAssetRef(path) {
+  const ext = path.split(".").pop().toLowerCase();
+  let snippet;
+  if (["png","jpg","jpeg","gif","svg","webp"].includes(ext)) snippet = `#image("${path}")`;
+  else if (ext === "bib") snippet = `#bibliography("${path}")`;
+  else if (ext === "csv") snippet = `#csv("${path}")`;
+  else if (ext === "json") snippet = `#json("${path}")`;
+  else if (ext === "yaml" || ext === "yml") snippet = `#yaml("${path}")`;
+  else if (ext === "toml") snippet = `#toml("${path}")`;
+  else snippet = `"${path}"`;
+  insertAtCursor(snippet);
+}
+
+async function openFile(path, { force = false } = {}) {
+  if (!force && state.dirty && state.currentPath !== path && !confirm("Discard unsaved changes?")) return;
+  const r = await fetch("/file?path=" + encodeURIComponent(path));
+  const data = await r.json();
+  if (!data.ok) { setStatus("err", data.error); return; }
+  state.currentPath = path;
+  state.originalSource = data.source;
+  setEditorValue(data.source);
+  setDirty(false);
+  fileLabel.textContent = path;
+  for (const el of fileList.querySelectorAll(".item")) el.classList.toggle("active", el.dataset.path === path);
+  compile();
+}
+
+function setDirty(d) { state.dirty = d; fileLabel.classList.toggle("dirty", d); saveBtn.disabled = !d; }
+
+function schedule() {
+  if (!state.currentPath) return;
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(compile, 350);
+}
+
+async function compile() {
+  if (!state.currentPath) return;
+  if (inflight) inflight.abort();
+  const ctrl = new AbortController(); inflight = ctrl;
+  setStatus("compiling", "compiling…");
+  clearTimeout(staleTimer);
+  staleTimer = setTimeout(() => preview.classList.add("stale"), 250);
+  const started = performance.now();
+  try {
+    const res = await fetch("/compile", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: state.currentPath, source: getEditorValue() }),
+      signal: ctrl.signal,
+    });
+    const data = await res.json();
+    clearTimeout(staleTimer); preview.classList.remove("stale");
+    if (data.ok) {
+      renderPages(data.pages); errBox.style.display = "none";
+      const ms = Math.round(performance.now() - started);
+      setStatus("ok", `ready · ${ms}ms · ${data.pages.length}p`);
+    } else {
+      errBox.textContent = data.error || "compile failed"; errBox.style.display = "block";
+      setStatus("err", "error");
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") { errBox.textContent = String(e); errBox.style.display = "block"; setStatus("err", "error"); }
+  }
+}
+
+function renderPages(pages) {
+  const existing = preview.querySelectorAll(".page");
+  pages.forEach((svg, i) => {
+    const node = existing[i];
+    if (node) {
+      const old = node.firstElementChild;
+      const tmp = document.createElement("div"); tmp.innerHTML = svg;
+      const fresh = tmp.firstElementChild;
+      if (old && fresh && old.outerHTML === fresh.outerHTML) return;
+      node.innerHTML = svg;
+    } else {
+      const div = document.createElement("div"); div.className = "page"; div.innerHTML = svg;
+      preview.appendChild(div);
+    }
+  });
+  for (let i = existing.length - 1; i >= pages.length; i--) existing[i].remove();
+}
+
+function setStatus(cls, txt) { dot.className = "dot " + (cls === "ok" ? "" : cls); statusText.textContent = txt; }
+
+async function save() {
+  if (!state.currentPath) return;
+  const r = await fetch("/save", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: state.currentPath, source: getEditorValue() }),
+  });
+  const data = await r.json();
+  if (data.ok) { state.originalSource = getEditorValue(); setDirty(false); setStatus("ok", "saved"); }
+  else setStatus("err", data.error);
+}
+saveBtn.onclick = save;
+
+pdfBtn.onclick = async () => {
+  if (!state.currentPath) return;
+  setStatus("compiling", "rendering PDF…");
+  const res = await fetch("/pdf", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: state.currentPath, source: getEditorValue() }),
+  });
+  const ct = res.headers.get("Content-Type") || "";
+  if (!ct.includes("application/pdf")) { const d = await res.json(); setStatus("err", d.error || "pdf failed"); return; }
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = state.currentPath.replace(/\.typ$/, "") + ".pdf";
+  a.click(); URL.revokeObjectURL(a.href);
+  setStatus("ok", "ready");
+};
+
+// zoom
+function applyZoom() { preview.style.setProperty("--zoom", state.zoom); zoomVal.textContent = Math.round(state.zoom*100) + "%"; }
+document.getElementById("zoom-in").onclick  = () => { state.zoom = Math.min(3, state.zoom + 0.1); applyZoom(); };
+document.getElementById("zoom-out").onclick = () => { state.zoom = Math.max(0.3, state.zoom - 0.1); applyZoom(); };
+document.getElementById("zoom-fit").onclick = () => { state.zoom = 1.0; applyZoom(); };
+applyZoom();
+
+// theme
+const themeBtn = document.getElementById("theme-btn");
+if (localStorage.getItem("typst-theme") === "dark") document.body.classList.add("dark");
+themeBtn.onclick = () => {
+  document.body.classList.toggle("dark");
+  localStorage.setItem("typst-theme", document.body.classList.contains("dark") ? "dark" : "light");
+};
+
+// refresh / new
+document.getElementById("refresh-btn").onclick = () => loadFiles();
+document.getElementById("new-btn").onclick = async () => {
+  if (state.dirty && !confirm("Discard unsaved changes in current file?")) return;
+  const name = prompt("New file path (relative to root):", "untitled.typ");
+  if (!name) return;
+  const r = await fetch("/new", { method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ path: name, source: "= New document\n\n" }) });
+  const d = await r.json();
+  if (!d.ok) { alert(d.error); return; }
+  setDirty(false);
+  const rf = await fetch("/files"); const fd = await rf.json();
+  renderList(fileList, fd.files, openFile, name);
+  renderAssets(fd.assets);
+  await openFile(name, { force: true });
+};
+
+// upload
+const uploadInput = document.getElementById("upload-input");
+document.getElementById("upload-btn").onclick = () => uploadInput.click();
+uploadInput.onchange = async () => {
+  for (const f of uploadInput.files) {
+    const fd = new FormData();
+    fd.append("path", f.name);
+    fd.append("data", f, f.name);
+    const r = await fetch("/upload", { method: "POST", body: fd });
+    const d = await r.json();
+    if (!d.ok) { alert(`${f.name}: ${d.error}`); }
+  }
+  uploadInput.value = "";
+  await loadFiles();
+};
+
+// drag-and-drop onto sidebar
+const sidebar = document.getElementById("sidebar");
+sidebar.addEventListener("dragover", (e) => { e.preventDefault(); sidebar.style.background = "var(--sel)"; });
+sidebar.addEventListener("dragleave", () => { sidebar.style.background = ""; });
+sidebar.addEventListener("drop", async (e) => {
+  e.preventDefault(); sidebar.style.background = "";
+  for (const f of e.dataTransfer.files) {
+    const fd = new FormData(); fd.append("path", f.name); fd.append("data", f, f.name);
+    await fetch("/upload", { method: "POST", body: fd });
+  }
+  await loadFiles();
+});
+
+window.addEventListener("beforeunload", (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+loadFiles();
+</script>
+</body>
+</html>
